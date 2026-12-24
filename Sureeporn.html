@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Bouquet - Full Handle Edition</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: radial-gradient(circle at center, #140d12 0%, #050406 100%);
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    canvas { display: block; }
+    .caption {
+      position: fixed;
+      bottom: 32px;
+      width: 100%;
+      text-align: center;
+      color: rgba(255, 240, 245, 0.88);
+      font-size: 16px;
+      font-weight: 300;
+      letter-spacing: 1.2px;
+      pointer-events: none;
+      text-shadow: 0 2px 12px rgba(255, 120, 170, 0.45);
+    }
+  </style>
+</head>
+<body>
+  <div class="caption">sending digital flowers that never wilt ...</div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x070508, 0.038);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 4.4, 8.8);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 1.3;
+    controls.target.set(0, -0.35, 0);
+
+    const positions = [];
+    const colors = [];
+    const colorObj = new THREE.Color();
+
+    const lightDir = new THREE.Vector3(0.4, 0.85, 0.35).normalize();
+
+    function pushPoint(x, y, z, r, g, b, normal = null) {
+      positions.push(x, y, z);
+      let shade = 1.0;
+      if (normal) {
+        const diff = Math.max(0, normal.dot(lightDir));
+        shade = 0.58 + 0.52 * diff;
+      }
+      colorObj.setRGB(
+        Math.min(1, r * shade),
+        Math.min(1, g * shade),
+        Math.min(1, b * shade)
+      );
+      colors.push(colorObj.r, colorObj.g, colorObj.b);
+    }
+
+    // 1. ดอกลิลลี่ Stargazer
+    function addLily(cx, cy, cz, scale = 1.0, tiltX = 0, tiltY = 0, tiltZ = 0) {
+      const petals = 6;
+      const uSteps = 44;
+      const vSteps = 24;
+      const euler = new THREE.Euler(tiltX, tiltY, tiltZ, 'YXZ');
+
+      for (let p = 0; p < petals; p++) {
+        const isInner = p % 2 === 1;
+        const angle = (p * Math.PI * 2) / petals;
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+
+        for (let iu = 0; iu <= uSteps; iu++) {
+          const u = iu / uSteps;
+          for (let iv = 0; iv <= vSteps; iv++) {
+            const v = (iv / vSteps) * 2 - 1;
+
+            const r = u * (isInner ? 2.15 : 2.3) * scale;
+            const widthFactor = isInner ? 0.72 : 0.62;
+            const ruffle = Math.sin(u * 14) * 0.03 * Math.abs(v);
+            const width = Math.sin(Math.pow(u, 0.85) * Math.PI) * (1 - 0.25 * u) * widthFactor * scale;
+
+            const lx = r;
+            const lz = v * width;
+            const arch = Math.sin(u * Math.PI * 0.82) * 0.85 - Math.pow(u, 2.4) * 0.35;
+            const cup = -(v * v) * 0.22 + Math.abs(v) * 0.05 + ruffle;
+            const ly = (arch + cup) * scale;
+
+            const rx = lx * cosA - lz * sinA;
+            const rz = lx * sinA + lz * cosA;
+            const vec = new THREE.Vector3(rx, ly, rz).applyEuler(euler);
+            const norm = new THREE.Vector3(-0.2 * cosA, 0.9, -v * 0.5).normalize().applyEuler(euler);
+
+            const edgeDist = Math.abs(v);
+            const baseDist = u;
+            let red = 0.98;
+            let green = 0.22 + Math.pow(edgeDist, 1.4) * 0.74 + Math.pow(baseDist, 2.2) * 0.35;
+            let blue = 0.52 + Math.pow(edgeDist, 1.4) * 0.46 + Math.pow(baseDist, 2.2) * 0.25;
+
+            if (u < 0.16) {
+              green += (0.16 - u) * 1.8;
+              red -= (0.16 - u) * 1.2;
+            }
+
+            const hash = Math.sin(iu * 12.9898 + iv * 78.233 + p * 37.7) * 43758.5453;
+            const rand = hash - Math.floor(hash);
+            if (u > 0.15 && u < 0.62 && Math.abs(v) < 0.58 && rand > 0.86) {
+              red = 0.65;
+              green = 0.08;
+              blue = 0.25;
+            }
+
+            pushPoint(vec.x + cx, vec.y + cy, vec.z + cz, red, green, blue, norm);
+          }
+        }
+      }
+
+      for (let s = 0; s < 6; s++) {
+        const sAngle = (s * Math.PI * 2) / 6 + 0.3;
+        for (let t = 0; t <= 18; t++) {
+          const frac = t / 18;
+          const sr = frac * 0.55 * scale;
+          const sy = (Math.sin(frac * Math.PI * 0.6) * 0.95) * scale;
+          const sx = sr * Math.cos(sAngle);
+          const sz = sr * Math.sin(sAngle);
+          const sVec = new THREE.Vector3(sx, sy, sz).applyEuler(euler);
+
+          if (frac > 0.82) {
+            pushPoint(sVec.x + cx, sVec.y + cy, sVec.z + cz, 0.95, 0.45, 0.08);
+            pushPoint(sVec.x + cx + 0.02, sVec.y + cy, sVec.z + cz, 0.95, 0.45, 0.08);
+          } else {
+            pushPoint(sVec.x + cx, sVec.y + cy, sVec.z + cz, 0.82, 0.92, 0.72);
+          }
+        }
+      }
+    }
+
+    // 2. ดอกกุหลาบซ้อนกลีบละเอียด
+    function addRose(cx, cy, cz, scale = 1.0, innerRGB = [0.85, 0.42, 0.52], outerRGB = [0.98, 0.86, 0.82], tiltX = 0, tiltZ = 0) {
+      const count = 1800;
+      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+      const euler = new THREE.Euler(tiltX, 0, tiltZ, 'XYZ');
+
+      for (let i = 0; i < count; i++) {
+        const t = i / count;
+        const theta = i * goldenAngle;
+        const r = Math.sqrt(t) * 1.18 * scale;
+
+        const petalWave = Math.sin(t * 28.0 + Math.sin(theta * 3.0) * 1.5);
+        const cupHeight = Math.cos(t * Math.PI * 0.55) * 0.65;
+        const y = (cupHeight + petalWave * 0.09 * (0.3 + t)) * scale;
+
+        const flare = 1.0 + Math.max(0, petalWave) * 0.08 * t;
+        const x = r * flare * Math.cos(theta);
+        const z = r * flare * Math.sin(theta);
+
+        const vec = new THREE.Vector3(x, y, z).applyEuler(euler);
+        const norm = new THREE.Vector3(Math.cos(theta) * 0.4, 0.85, Math.sin(theta) * 0.4).normalize().applyEuler(euler);
+
+        const mix = Math.pow(t, 0.75);
+        const crevice = 0.72 + 0.28 * ((petalWave + 1) * 0.5);
+        const red = (innerRGB[0] * (1 - mix) + outerRGB[0] * mix) * crevice;
+        const green = (innerRGB[1] * (1 - mix) + outerRGB[1] * mix) * crevice;
+        const blue = (innerRGB[2] * (1 - mix) + outerRGB[2] * mix) * crevice;
+
+        pushPoint(vec.x + cx, vec.y + cy, vec.z + cz, red, green, blue, norm);
+      }
+    }
+
+    // 3. ดอกยิบโซ
+    function addBabysBreath(cx, cy, cz, spread = 0.55) {
+      const clusters = 14;
+      for (let c = 0; c < clusters; c++) {
+        const phi = Math.acos(1 - 2 * ((c + 0.5) / clusters));
+        const theta = Math.PI * (1 + Math.sqrt(5)) * c;
+        const bx = cx + spread * Math.sin(phi) * Math.cos(theta);
+        const by = cy + spread * 0.6 * Math.cos(phi);
+        const bz = cz + spread * Math.sin(phi) * Math.sin(theta);
+
+        for (let p = 0; p < 12; p++) {
+          const a = (p / 12) * Math.PI * 2;
+          const r = (p % 2 === 0 ? 0.05 : 0.025);
+          pushPoint(
+            bx + Math.cos(a) * r,
+            by + (p % 3 - 1) * 0.02,
+            bz + Math.sin(a) * r,
+            0.98, 0.96, 0.94
+          );
+        }
+      }
+    }
+
+    // 4. ใบไม้สีเขียวหม่น
+    function addLeaf(cx, cy, cz, scale = 1.0, tiltX = 0, tiltY = 0, tiltZ = 0) {
+      const euler = new THREE.Euler(tiltX, tiltY, tiltZ, 'YXZ');
+      for (let iu = 0; iu <= 22; iu++) {
+        const u = iu / 22;
+        for (let iv = -8; iv <= 8; iv++) {
+          const v = iv / 8;
+          const r = u * 1.45 * scale;
+          const w = Math.sin(u * Math.PI) * 0.48 * scale;
+          const lx = r;
+          const lz = v * w;
+          const ly = (Math.sin(u * Math.PI * 0.7) * 0.25 - Math.abs(v) * 0.06) * scale;
+
+          const vec = new THREE.Vector3(lx, ly, lz).applyEuler(euler);
+          const norm = new THREE.Vector3(0, 1, 0).applyEuler(euler);
+          const shade = 0.8 + 0.2 * u;
+          pushPoint(vec.x + cx, vec.y + cy, vec.z + cz, 0.28 * shade, 0.45 * shade, 0.34 * shade, norm);
+        }
+      }
+    }
+
+    // 5. กระดาษห่อช่อดอกไม้ + ด้ามจับทรงกรวยคว่ำ + โบว์ริบบิ้น + ก้านดอกไม้
+    function addLuxuryWrapperAndHandle() {
+      const waistY = -1.75; // จุดรวบเอวช่อดอกไม้
+      const waistRadius = 0.62;
+
+      // 5.1 ส่วนกรวยบานด้านบน (โอบรอบช่อดอกไม้)
+      for (let layer = 0; layer < 2; layer++) {
+        const uSteps = 55;
+        const vSteps = 140;
+        const rOffset = layer * 0.12;
+        const heightOffset = layer * 0.22;
+
+        for (let iu = 0; iu <= uSteps; iu++) {
+          const u = iu / uSteps;
+          for (let iv = 0; iv <= vSteps; iv++) {
+            const v = (iv / vSteps) * Math.PI * 2;
+            const pleat = Math.sin(v * 9 + layer * 0.8) * 0.18 * u + Math.sin(v * 18) * 0.04 * u;
+            const radius = waistRadius + Math.pow(u, 0.92) * 2.85 + rOffset + pleat;
+            const x = radius * Math.cos(v);
+            const z = radius * Math.sin(v);
+            const backLift = Math.max(0, -Math.sin(v)) * 0.55 * u;
+            const y = waistY + u * 2.65 + heightOffset + backLift + Math.sin(v * 5) * 0.12 * u;
+
+            const norm = new THREE.Vector3(Math.cos(v), 0.35, Math.sin(v)).normalize();
+            const grad = 0.72 + 0.28 * u;
+
+            if (layer === 0) {
+              pushPoint(x, y, z, 0.86 * grad, 0.52 * grad, 0.62 * grad, norm);
+            } else {
+              pushPoint(x, y, z, 0.96 * grad, 0.84 * grad, 0.82 * grad, norm);
+            }
+          }
+        }
+      }
+
+      // 5.2 ส่วนด้ามจับด้านล่าง (รวบเอวแล้วบานออกตรงปลายด้ามจับ)
+      for (let layer = 0; layer < 2; layer++) {
+        const uSteps = 42;
+        const vSteps = 120;
+        const rOffset = layer * 0.08;
+
+        for (let iu = 0; iu <= uSteps; iu++) {
+          const u = iu / uSteps; // 0 = จุดรวบเอว, 1 = ปลายด้ามจับด้านล่าง
+          for (let iv = 0; iv <= vSteps; iv++) {
+            const v = (iv / vSteps) * Math.PI * 2;
+            // คอดลงเล็กน้อยช่วงจับมือ แล้วบานออกตรงปลายกระดาษด้านล่าง
+            const waistCurve = -Math.sin(u * Math.PI) * 0.12 + Math.pow(u, 1.5) * 0.55;
+            const pleat = Math.sin(v * 9 + layer * 0.8) * 0.09 * u;
+            const radius = waistRadius + waistCurve + rOffset + pleat;
+            const x = radius * Math.cos(v);
+            const z = radius * Math.sin(v);
+            const y = waistY - u * 1.85 + Math.sin(v * 5) * 0.06 * u;
+
+            const norm = new THREE.Vector3(Math.cos(v), -0.25, Math.sin(v)).normalize();
+            const grad = 0.85 - 0.18 * u;
+
+            if (layer === 0) {
+              pushPoint(x, y, z, 0.84 * grad, 0.50 * grad, 0.60 * grad, norm);
+            } else {
+              pushPoint(x, y, z, 0.94 * grad, 0.80 * grad, 0.78 * grad, norm);
+            }
+          }
+        }
+      }
+
+      // 5.3 มัดก้านดอกไม้สีเขียวด้านในด้ามจับ
+      const stemCount = 18;
+      for (let s = 0; s < stemCount; s++) {
+        const angle = (s / stemCount) * Math.PI * 2 + (s % 2) * 0.2;
+        const dist = (s % 3) * 0.13 + 0.05;
+        const sx = Math.cos(angle) * dist;
+        const sz = Math.sin(angle) * dist;
+
+        for (let iy = 0; iy <= 35; iy++) {
+          const fy = iy / 35;
+          const y = waistY + 0.4 - fy * 2.05; // ยื่นลงไปถึงเกือบสุดปลายด้ามจับ
+          // วาดความหนาก้าน
+          for (let a = 0; a < 6; a++) {
+            const sa = (a / 6) * Math.PI * 2;
+            const sr = 0.032;
+            pushPoint(
+              sx + Math.cos(sa) * sr,
+              y,
+              sz + Math.sin(sa) * sr,
+              0.24, 0.42, 0.26
+            );
+          }
+        }
+      }
+
+      // 5.4 ริบบิ้นพันรอบคอช่อ (เอวช่อ)
+      for (let iy = 0; iy <= 12; iy++) {
+        const fy = iy / 12;
+        const y = waistY - 0.12 + fy * 0.24;
+        const rad = waistRadius + 0.15;
+        for (let iv = 0; iv <= 120; iv++) {
+          const v = (iv / 120) * Math.PI * 2;
+          const norm = new THREE.Vector3(Math.cos(v), 0, Math.sin(v));
+          pushPoint(rad * Math.cos(v), y, rad * Math.sin(v), 0.78, 0.24, 0.40, norm);
+        }
+      }
+
+      // 5.5 โบว์ริบบิ้นด้านหน้า (+Z)
+      const bowZ = waistRadius + 0.18;
+      // ปมโบว์ตรงกลาง
+      for (let ix = -5; ix <= 5; ix++) {
+        for (let iy = -4; iy <= 4; iy++) {
+          pushPoint(ix * 0.022, waistY + iy * 0.022, bowZ + 0.04, 0.85, 0.28, 0.44);
+        }
+      }
+      // หูกระต่าย 2 ข้าง
+      for (const side of [-1, 1]) {
+        for (let t = 0; t <= 40; t++) {
+          const a = (t / 40) * Math.PI * 2;
+          for (let w = -4; w <= 4; w++) {
+            const loopX = side * (0.28 + Math.cos(a) * 0.24);
+            const loopY = waistY + Math.sin(a) * 0.14 + w * 0.018;
+            const loopZ = bowZ + Math.sin(a * 0.5) * 0.08;
+            pushPoint(loopX, loopY, loopZ, 0.82, 0.25, 0.42);
+          }
+        }
+        // ชายริบบิ้นห้อยลงมา 2 เส้น
+        for (let l = 0; l <= 35; l++) {
+          const fl = l / 35;
+          for (let w = -3; w <= 3; w++) {
+            const tailX = side * (0.12 + fl * 0.26) + w * 0.016;
+            const tailY = waistY - fl * 0.85;
+            const tailZ = bowZ + 0.03 + Math.sin(fl * 4) * 0.05;
+            pushPoint(tailX, tailY, tailZ, 0.78, 0.22, 0.38);
+          }
+        }
+      }
+    }
+
+    // --- จัดองค์ประกอบช่อดอกไม้ ---
+    addLily(0.0, 0.95, 0.95, 1.05, 0.42, 0.0, 0.0);
+    addLily(-1.35, 0.75, -0.35, 0.98, -0.25, 0.4, 0.42);
+    addLily(1.35, 0.80, -0.30, 0.98, -0.25, -0.4, -0.42);
+    addLily(-0.65, 1.15, -1.25, 0.92, -0.52, 0.2, 0.22);
+    addLily(0.75, 1.10, -1.20, 0.92, -0.52, -0.2, -0.22);
+
+    addRose(0.0, 1.25, -0.05, 0.95, [0.88, 0.62, 0.55], [0.99, 0.92, 0.85], 0.05, 0.0);
+    addRose(-0.95, 0.68, 0.65, 0.88, [0.82, 0.35, 0.48], [0.98, 0.76, 0.80], 0.32, 0.28);
+    addRose(0.95, 0.68, 0.65, 0.88, [0.88, 0.60, 0.52], [0.99, 0.90, 0.84], 0.32, -0.28);
+    addRose(-0.85, 0.62, -0.95, 0.82, [0.80, 0.32, 0.45], [0.96, 0.72, 0.78], -0.35, 0.3);
+    addRose(0.85, 0.62, -0.95, 0.82, [0.86, 0.58, 0.50], [0.98, 0.88, 0.82], -0.35, -0.3);
+    addRose(0.0, 0.55, 1.35, 0.78, [0.85, 0.40, 0.52], [0.98, 0.80, 0.82], 0.55, 0.0);
+    addRose(0.0, 1.22, -0.85, 0.80, [0.88, 0.62, 0.55], [0.99, 0.92, 0.85], -0.35, 0.0);
+
+    addBabysBreath(-0.55, 1.05, 0.45, 0.45);
+    addBabysBreath(0.55, 1.05, 0.45, 0.45);
+    addBabysBreath(0.0, 1.15, -0.45, 0.48);
+    addBabysBreath(-1.15, 0.75, 0.15, 0.42);
+    addBabysBreath(1.15, 0.75, 0.15, 0.42);
+
+    addLeaf(-1.6, 0.45, 0.8, 1.0, 0.3, 2.5, -0.3);
+    addLeaf(1.6, 0.45, 0.8, 1.0, 0.3, 0.6, 0.3);
+    addLeaf(-1.5, 0.55, -0.9, 1.05, -0.3, 3.6, -0.3);
+    addLeaf(1.5, 0.55, -0.9, 1.05, -0.3, -0.5, 0.3);
+    addLeaf(0.0, 0.38, 1.65, 0.95, 0.5, 1.57, -0.35);
+
+    addLuxuryWrapperAndHandle();
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+    const material = new THREE.PointsMaterial({
+      size: 0.044,
+      vertexColors: true,
+      sizeAttenuation: true
+    });
+
+    const bouquet = new THREE.Points(geometry, material);
+    scene.add(bouquet);
+
+    // ละอองแสงระยิบระยับ
+    const dustCount = 300;
+    const dustPos = new Float32Array(dustCount * 3);
+    const dustCols = new Float32Array(dustCount * 3);
+    for (let i = 0; i < dustCount; i++) {
+      const r = 2.2 + Math.random() * 4.0;
+      const theta = Math.random() * Math.PI * 2;
+      dustPos[i * 3] = r * Math.cos(theta);
+      dustPos[i * 3 + 1] = -3.5 + Math.random() * 6.5;
+      dustPos[i * 3 + 2] = r * Math.sin(theta);
+
+      dustCols[i * 3] = 1.0;
+      dustCols[i * 3 + 1] = 0.75 + Math.random() * 0.2;
+      dustCols[i * 3 + 2] = 0.85 + Math.random() * 0.15;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    dustGeo.setAttribute('color', new THREE.BufferAttribute(dustCols, 3));
+    const dustMat = new THREE.PointsMaterial({
+      size: 0.035,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.65
+    });
+    const dustParticles = new THREE.Points(dustGeo, dustMat);
+    scene.add(dustParticles);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      bouquet.position.y = Math.sin(elapsed * 1.2) * 0.06;
+      dustParticles.rotation.y = elapsed * 0.08;
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
